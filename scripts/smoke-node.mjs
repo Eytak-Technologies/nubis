@@ -412,6 +412,11 @@ const tested = await testing
 	.testCommand(greet)
 	.run({ who: testing.fake.user("alice") });
 assert.deepEqual(tested.replies, ["hi alice"]);
+const server = testing.fakeGuild({ channels: ["general"] });
+await server.api.channels.createMessage(server.channel("general").id, {
+	content: "hello",
+});
+assert.equal(server.messages("general")[0].content, "hello");
 
 // The gateway bot and command sync load and work on plain Node (fake network).
 const nodeEntry = await import("../packages/nubis/dist/node.js");
