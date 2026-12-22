@@ -124,6 +124,24 @@ describe("createProject", () => {
 		});
 		expect(clicked.replies).toEqual(["Clicked 2 times"]);
 	});
+
+	test("the generated bot passes its own type check", async () => {
+		const { dir } = await generate("bun");
+		await mkdir(join(dir, "node_modules", "@types"), { recursive: true });
+		await symlink(nubisPackage, join(dir, "node_modules", "nubis"), "dir");
+		const bunTypes = dirname(require.resolve("@types/bun/package.json"));
+		await symlink(bunTypes, join(dir, "node_modules", "@types", "bun"), "dir");
+
+		const tsc = join(
+			dirname(require.resolve("typescript/package.json")),
+			"bin",
+			"tsc",
+		);
+		const { stdout } = Bun.spawnSync([process.execPath, tsc, "--noEmit"], {
+			cwd: dir,
+		});
+		expect(stdout.toString()).toBe("");
+	}, 30_000);
 });
 
 describe("helpers", () => {
