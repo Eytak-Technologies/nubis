@@ -172,7 +172,7 @@ export const counter = button({
 	label: "Click me",
 	style: "primary",
 	state: stateOf<{ count: number }>(),
-	onClick: ({ state, update }) => {
+	onClick: ({ state, update }): Promise<void> => {
 		const count = state.count + 1;
 		return update({ content: \`Clicked \${count} times\`, components: [counter({ count })] });
 	},

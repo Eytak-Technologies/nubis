@@ -2,7 +2,9 @@
 
 ## 0.2.0
 
-No changes in this release.
+### Patch Changes
+
+- New bots pass `tsc --noEmit`: the example button's `onClick` names its return type, which TypeScript could not infer.
 
 ## 0.1.0
 
