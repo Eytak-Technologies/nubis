@@ -72,6 +72,8 @@ export function intentNames(intents: number): string[] {
 		.filter(
 			([name, bit]) =>
 				typeof bit === "number" &&
+				// Newer discord-api-types have a None, which every bit field "contains".
+				Number(bit) !== 0 &&
 				(intents & bit) === bit &&
 				// Skip the old aliases that share a bit with the current names.
 				name !== "GuildBans" &&

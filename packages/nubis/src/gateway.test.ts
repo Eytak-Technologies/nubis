@@ -130,6 +130,10 @@ describe("intents", () => {
 		]);
 	});
 
+	test("no intents have no names", () => {
+		expect(intentNames(0)).toEqual([]);
+	});
+
 	test("interactions alone need only Guilds; extras are added on request", () => {
 		expect(intentsFor(createEventRegistry([]))).toBe(I.Guilds);
 		expect(intentsFor(createEventRegistry([]), I.MessageContent)).toBe(
