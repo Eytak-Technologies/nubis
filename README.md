@@ -4,7 +4,7 @@
 
 **Docs: [eytak.com/nubis/docs](https://eytak.com/nubis/docs)**
 
-> Nubis is in active development and not released yet. Everything below works today; the first release, 0.1.0, is on its way.
+> Nubis is in active development: until 1.0, a minor version can change the API. The changelog says what to do.
 
 ```ts
 // commands/ban.ts → /ban
