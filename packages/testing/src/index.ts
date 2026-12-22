@@ -1,6 +1,13 @@
 export { fake, fakeId } from "./fake";
-export type { ApiCall, FakeApi } from "./fake-api";
-export { fakeApi } from "./fake-api";
+export type { ApiCall, ApiMethod, FakeApi, FakeResponses } from "./fake-api";
+export { discordError, fakeApi } from "./fake-api";
+export type {
+	FakeChannel,
+	FakeGuild,
+	FakeGuildOptions,
+	FakeMember,
+} from "./fake-guild";
+export { fakeGuild } from "./fake-guild";
 export type { Recording, TransportCall } from "./recorder";
 export { manualClock, recordingTransport } from "./recorder";
 export type {

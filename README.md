@@ -70,7 +70,7 @@ test("asks for confirmation", async () => {
 - **Context menus, autocomplete and typed gateway events.**
 - **Localized commands.** Names, descriptions and choices in other languages, checked against Discord's rules for each one; `nubis sync` keeps the translations in step.
 - **Runs anywhere.** Node 20+ and Bun. The HTTP interactions endpoint takes a web standard `Request`, so it also runs on serverless platforms.
-- **Testing built in.** `nubis/testing` runs commands, buttons, selects, modals and menus as Discord would.
+- **Testing built in.** `nubis/testing` runs commands, buttons, selects, modals and menus as Discord would. `fakeGuild()` is a server in memory, for handlers that change roles, channels or messages.
 
 ## Packages
 
