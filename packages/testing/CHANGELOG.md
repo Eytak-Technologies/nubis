@@ -1,5 +1,40 @@
 # @nubisjs/testing
 
+## 0.2.0
+
+### Minor Changes
+
+- 8742fbb: `fakeGuild()` in `nubis/testing`: a Discord server in memory. Roles, channels, members, overwrites, bans and messages change as the bot calls `api`, later calls see the change, and mistakes fail with Discord's own error codes.
+  
+  ```ts
+  const guild = fakeGuild({ roles: ["Customer"], members: [alice] });
+  await testCommand(link).with({ api: guild.api }).as({ user: alice }).run();
+  expect(guild.member("alice").roles).toEqual([guild.role("Customer").id]);
+  ```
+  
+  `fakeApi()` gains `writes`, the calls that would change something, and `fail(method, error)`, with `discordError(code, message)` to build the error. Its method names are now typed, so a misspelled one, such as `callsTo("channel.createMessage")`, is a type error.
+- 1707399: Scheduled tasks: a file in `tasks/` runs on an interval while the bot is up.
+  
+  ```ts
+  // tasks/announcements.ts
+  import { task } from "nubis";
+  
+  export default task({
+  	every: "10m",
+  	enabled: () => Boolean(process.env.ANNOUNCEMENTS_CHANNEL_ID),
+  	run: ({ api, botId }) => announceNewPosts(api, botId),
+  });
+  ```
+  
+  Tasks start once the bot is connected (or listening, over HTTP) and don't start again when it reconnects. A run never overlaps the one before it, errors go to `onError`, and stopping the bot waits up to five seconds for a run to finish. `testTask` in `nubis/testing` runs one without waiting.
+  
+  If your bot already has a `tasks/` folder next to `commands/`, Nubis now loads it: move other files elsewhere or start their names with `_`. Code that builds a `Project` by hand needs a `tasks` array.
+
+### Patch Changes
+
+- Updated dependencies [1707399]
+  - @nubisjs/core@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
