@@ -1,6 +1,6 @@
 {
 	"name": "@nubisjs/testing",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Test Nubis commands, components and modals without Discord.",
 	"license": "MIT",
 	"author": "Eytak",
