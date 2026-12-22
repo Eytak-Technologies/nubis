@@ -5,6 +5,7 @@ import {
 	type APIInteractionResponseCallbackData,
 	InteractionResponseType,
 	InteractionType,
+	MessageFlags,
 } from "discord-api-types/v10";
 import {
 	type InteractionProject,
@@ -198,7 +199,10 @@ function webhookTransport(options: WebhookTransportOptions): Transport {
 				// then put the message (files and all) in place with an edit.
 				const updating =
 					response.type === InteractionResponseType.UpdateMessage;
-				const flags = (response.data as { flags?: number } | undefined)?.flags;
+				// A deferral only decides who sees the reply; the edit sets the rest.
+				const flags =
+					((response.data as { flags?: number } | undefined)?.flags ?? 0) &
+					MessageFlags.Ephemeral;
 				await options.respond(
 					updating
 						? { type: InteractionResponseType.DeferredMessageUpdate }

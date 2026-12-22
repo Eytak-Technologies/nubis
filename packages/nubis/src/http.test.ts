@@ -6,6 +6,7 @@ import {
 	button,
 	command,
 	createComponentRegistry,
+	file,
 	option,
 } from "@nubisjs/core";
 import {
@@ -126,6 +127,18 @@ const project: InteractionProject = {
 		{
 			path: ["silent"],
 			definition: command({ description: "Silent", run: () => {} }),
+		},
+		{
+			path: ["layout"],
+			definition: command({
+				description: "Layout",
+				ephemeral: true,
+				run: ({ reply }) =>
+					reply({
+						components: [file("players.csv")],
+						files: [{ name: "players.csv", data: "name\nalice" }],
+					}),
+			}),
 		},
 		{
 			path: ["export"],
@@ -301,6 +314,17 @@ describe("answering", () => {
 				attachments: [{ id: 0, filename: "players.csv" }],
 			},
 			files: [{ key: "files[0]", name: "players.csv", text: "name\nalice" }],
+		});
+	});
+
+	test("a layout with files defers without the layout flag, then edits it in", async () => {
+		const { handle, discord, settled } = handlerWith();
+		const response = await handle(await signed(slash("layout")));
+		expect(await response.json()).toEqual({ type: 5, data: { flags: 64 } });
+
+		await settled();
+		expect(discord.calls[0]?.body).toMatchObject({
+			payload: { flags: 64 | (1 << 15), components: [{ type: 13 }] },
 		});
 	});
 

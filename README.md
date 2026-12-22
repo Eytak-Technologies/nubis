@@ -63,6 +63,7 @@ test("asks for confirmation", async () => {
 - **Files are commands.** `commands/config/set.ts` is `/config set`. A folder's `_folder.ts` sets its description, guards and permissions.
 - **Types from definitions.** Option values, choice unions, component state, select values and modal fields are all inferred. There are no string lookups.
 - **Typed components and modals.** State lives in the `custom_id` (or in a store when it's large) and is validated with any Standard Schema library: Zod, Valibot, ArkType…
+- **Whole message layouts.** `container()`, `section()`, `gallery()`, `collapsible()` and the rest of Discord's Components V2, in the same `components` list as your buttons. Nubis sets the flag, and edits can turn a plain message into a layout.
 - **Discord's rules before Discord.** Name formats, length limits, 25 options and choices, 100-character custom_ids, five rows of components: Nubis throws when you define something Discord would reject, and the error names the file.
 - **One `reply()`.** Nubis sends "thinking…" when a handler is slow, turns later replies into follow-ups, and answers errors, so "already replied" and "did not respond" don't happen by accident.
 - **Guards and middleware** for commands, folders, components and modals: `hasPermission`, `hasRole`, `cooldown`, `invokerOnly`, or your own.

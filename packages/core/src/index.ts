@@ -122,6 +122,25 @@ export {
 	toMenuPayloads,
 	userCommand,
 } from "./menu";
+export type {
+	CollapsibleChild,
+	CollapsibleComponent,
+	CollapsibleItem,
+	ContainerChild,
+	LayoutComponent,
+	MediaOptions,
+	MessageComponent,
+} from "./layout";
+export {
+	collapsible,
+	container,
+	file,
+	gallery,
+	section,
+	separator,
+	text,
+	thumbnail,
+} from "./layout";
 export type { Middleware, MiddlewareContext } from "./middleware";
 export { middleware } from "./middleware";
 export type {
@@ -158,6 +177,7 @@ export { option } from "./option";
 export type {
 	ActionRow,
 	ComponentInput,
+	MessageComponentInput,
 	ReplyFile,
 	ReplyInput,
 	ReplyMessage,
@@ -165,6 +185,7 @@ export type {
 } from "./reply";
 export {
 	DEFAULT_ALLOWED_MENTIONS,
+	message,
 	toActionRows,
 	toMessageBody,
 	toReplyMessage,

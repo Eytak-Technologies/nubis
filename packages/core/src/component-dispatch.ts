@@ -70,6 +70,7 @@ async function route(
 	const decoded = decodeCustomId(customId);
 	const runtime = registry.get(decoded.id);
 	const lifecycle = createLifecycle(transport, {
+		message: interaction.message,
 		kind,
 		autoDeferMs: options.autoDeferMs,
 		schedule: options.schedule,
