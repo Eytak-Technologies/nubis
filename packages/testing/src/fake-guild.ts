@@ -7,6 +7,7 @@ import {
 	type APIRole,
 	type APIUser,
 	ChannelType,
+	ComponentType,
 	type GuildChannelType,
 	type GuildMemberFlags,
 	MessageFlags,
@@ -112,6 +113,42 @@ const isEmpty = (body: MessageBody) =>
 	[body.embeds, body.components, body.files, body.sticker_ids].every(
 		(list) => !list?.length,
 	);
+
+const isLayout = (flags: number | undefined) =>
+	((flags ?? 0) & MessageFlags.IsComponentsV2) !== 0;
+
+// Action rows are the only components a message without the flag can have.
+const needsLayoutFlag = (body: MessageBody) =>
+	body.components?.some(({ type }) => type !== ComponentType.ActionRow);
+
+/** Discord's rules for messages made of layout components (Components V2). */
+const checkLayoutFlag = (body: MessageBody, before?: APIMessage) => {
+	const layout = isLayout(body.flags) || isLayout(before?.flags);
+	const invalid = (why: string) =>
+		discordError(50035, `Invalid Form Body\n${why}`, 400);
+	if (!layout) {
+		if (needsLayoutFlag(body)) {
+			throw invalid(
+				"components: layout components need the IS_COMPONENTS_V2 flag",
+			);
+		}
+		return;
+	}
+	const after = { ...before, ...body };
+	if (
+		after.content ||
+		after.embeds?.length ||
+		after.poll ||
+		after.sticker_ids?.length
+	) {
+		throw invalid(
+			"content, embeds, stickers and polls can't be used with the IS_COMPONENTS_V2 flag",
+		);
+	}
+	if (after.components?.length === 0) {
+		throw discordError(50006, "Cannot send an empty message", 400);
+	}
+};
 
 /**
  * A Discord server in memory. Roles, channels, members, permission
@@ -485,6 +522,7 @@ export function fakeGuild(options: FakeGuildOptions = {}): FakeGuild {
 			channelById(channelId);
 			if (isEmpty(body))
 				throw discordError(50006, "Cannot send an empty message", 400);
+			checkLayoutFlag(body);
 			const { files: _files, sticker_ids: _stickers, ...fields } = body;
 			return post(channelId, { ...fields, author: bot });
 		},
@@ -492,10 +530,18 @@ export function fakeGuild(options: FakeGuildOptions = {}): FakeGuild {
 			channelId: string,
 			messageId: string,
 			{ files: _files, ...body }: MessageBody,
-		) =>
-			Object.assign(ownMessage(channelId, messageId), wire(body), {
+		) => {
+			const found = ownMessage(channelId, messageId);
+			checkLayoutFlag(body, found);
+			return Object.assign(found, wire(body), {
+				content: body.content === null ? "" : (body.content ?? found.content),
+				// The layout flag stays on, whatever the edit says.
+				flags:
+					(body.flags ?? found.flags ?? 0) |
+					((found.flags ?? 0) & MessageFlags.IsComponentsV2),
 				edited_timestamp: new Date().toISOString(),
-			}),
+			});
+		},
 		"channels.deleteMessage": (channelId: string, messageId: string) => {
 			remove(messagesOf(channelId), messageById(channelId, messageId));
 		},

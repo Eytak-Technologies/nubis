@@ -3,6 +3,7 @@ import {
 	type APIInteractionResponse,
 	type APIInteractionResponseCallbackData,
 	type APIModalInteractionResponseCallbackData,
+	ComponentType,
 	InteractionResponseType,
 } from "discord-api-types/v10";
 
@@ -18,13 +19,41 @@ export type TransportCall =
 			readonly body: APIInteractionResponseCallbackData;
 	  };
 
+/**
+ * The text of a message: its content or, when it's made of layout components,
+ * every text in them, a line each.
+ */
+export function textOf(message: {
+	readonly content?: string | null | undefined;
+	readonly components?: readonly unknown[] | undefined;
+}): string {
+	if (message.content) return message.content;
+	const lines: string[] = [];
+	const visit = (component: AnyComponent) => {
+		if (component.type === ComponentType.TextDisplay && component.content) {
+			lines.push(component.content);
+		}
+		component.components?.forEach(visit);
+		for (const item of component.items ?? []) item.components?.forEach(visit);
+	};
+	(message.components as readonly AnyComponent[] | undefined)?.forEach(visit);
+	return lines.join("\n");
+}
+
+interface AnyComponent {
+	readonly type: number;
+	readonly content?: string;
+	readonly components?: readonly AnyComponent[];
+	readonly items?: readonly { readonly components?: readonly AnyComponent[] }[];
+}
+
 /** What a handler sent to Discord, as a test sees it. */
 export interface Recording {
 	/** Every call, in order. */
 	readonly calls: TransportCall[];
 	/** Every message body sent, edited or followed up, in order. */
 	readonly messages: APIInteractionResponseCallbackData[];
-	/** The text of each of those messages. */
+	/** The text of each of those messages, from `content` or from `text()` components. */
 	readonly replies: string[];
 	readonly modals: APIModalInteractionResponseCallbackData[];
 	/** Call types in order, e.g. ["respond:5", "editOriginal"]. */
@@ -67,7 +96,7 @@ export function recordingTransport(): Recording & { transport: Transport } {
 		}
 		if (body) {
 			recording.messages.push(body);
-			recording.replies.push(body.content ?? "");
+			recording.replies.push(textOf(body));
 		}
 	};
 

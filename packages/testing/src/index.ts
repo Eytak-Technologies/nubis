@@ -9,7 +9,7 @@ export type {
 } from "./fake-guild";
 export { fakeGuild } from "./fake-guild";
 export type { Recording, TransportCall } from "./recorder";
-export { manualClock, recordingTransport } from "./recorder";
+export { manualClock, recordingTransport, textOf } from "./recorder";
 export type {
 	Actor,
 	CommandTester,

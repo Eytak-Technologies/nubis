@@ -6,6 +6,9 @@ import {
 } from "discord-api-types/v10";
 import { NubisError } from "./errors";
 import {
+	asLayout,
+	checkShownFiles,
+	COMPONENTS_V2,
 	type ReplyFile,
 	type ReplyInput,
 	type ReplyMessage,
@@ -57,6 +60,8 @@ export type InteractionKind = "command" | "component" | "modal";
 
 export interface LifecycleOptions {
 	readonly kind: InteractionKind;
+	/** The message a component is on, or a modal was opened from. */
+	readonly message?: { readonly flags?: number } | undefined;
 	/** Whether replies are ephemeral unless a reply says otherwise. */
 	readonly ephemeral?: boolean;
 	/**
@@ -104,6 +109,13 @@ export function createLifecycle(
 	const { kind } = options;
 	const defaultEphemeral = options.ephemeral ?? false;
 	let phase: Phase = { type: "initial" };
+	// What the interaction's message is now: the one the component is on, or the
+	// reply once there is one. Undefined while there is nothing to replace.
+	let original: "plain" | "layout" | undefined = options.message
+		? (options.message.flags ?? 0) & COMPONENTS_V2
+			? "layout"
+			: "plain"
+		: undefined;
 
 	// Every call goes through one queue, so a reply and the auto-defer timer
 	// can't both answer, and calls made without await still run in order.
@@ -119,12 +131,36 @@ export function createLifecycle(
 	const ephemeralOf = (message: ReplyMessage) =>
 		message.ephemeral ?? defaultEphemeral;
 
+	const created = (message: ReplyMessage) => {
+		original = message.layout ? "layout" : "plain";
+	};
+
+	/** An edit of the interaction's message, whichever kind it was before. */
+	const toEdit = (input: ReplyInput) => {
+		const given = toReplyMessage(input);
+		const message = original === "layout" ? asLayout(given) : given;
+		return {
+			message,
+			body: (ephemeral: boolean) => ({
+				...toMessageBody(message, ephemeral),
+				// Discord wants the old text and embeds cleared first.
+				...(message.layout && original === "plain"
+					? { content: null as never, embeds: [] }
+					: {}),
+			}),
+			done: () => {
+				if (message.layout || original === undefined) created(message);
+			},
+		};
+	};
+
 	const deferNow = async (ephemeral: boolean) => {
 		await transport.respond({
 			type: InteractionResponseType.DeferredChannelMessageWithSource,
 			data: ephemeral ? { flags: 1 << 6 } : {},
 		});
 		phase = { type: "deferred", ephemeral };
+		original = undefined;
 	};
 
 	const deferUpdateNow = async () => {
@@ -155,6 +191,7 @@ export function createLifecycle(
 		reply: (input) =>
 			serial(async () => {
 				const message = toReplyMessage(input);
+				checkShownFiles(message);
 				const ephemeral = ephemeralOf(message);
 				switch (phase.type) {
 					case "initial":
@@ -167,6 +204,7 @@ export function createLifecycle(
 							message.files,
 						);
 						phase = { type: "replied" };
+						created(message);
 						return;
 					case "deferred":
 						if (phase.ephemeral === ephemeral) {
@@ -184,6 +222,7 @@ export function createLifecycle(
 							);
 						}
 						phase = { type: "replied" };
+						created(message);
 						return;
 					case "modal":
 						throw afterModal();
@@ -202,21 +241,25 @@ export function createLifecycle(
 						"update() edits the message a component is on; commands have none.",
 					);
 				}
-				const message = toReplyMessage(input);
-				const body = toMessageBody(message, false);
+				const { message, body, done } = toEdit(input);
 				switch (phase.type) {
 					case "initial":
 						cancelTimer();
 						await transport.respond(
-							{ type: InteractionResponseType.UpdateMessage, data: body },
+							{
+								type: InteractionResponseType.UpdateMessage,
+								data: body(false),
+							},
 							message.files,
 						);
 						phase = { type: "updated" };
+						done();
 						return;
 					case "deferred-update":
 					case "updated":
-						await transport.editOriginal(body, message.files);
+						await transport.editOriginal(body(false), message.files);
 						phase = { type: "updated" };
+						done();
 						return;
 					case "modal":
 						throw afterModal();
@@ -229,26 +272,22 @@ export function createLifecycle(
 
 		editReply: (input) =>
 			serial(async () => {
-				const message = toReplyMessage(input);
+				const { message, body, done } = toEdit(input);
 				// After deferUpdate() (yours, or the auto-defer on a slow click) the
 				// interaction's message is the one the component is on, so editing the
 				// reply edits that message, the same as update().
 				if (phase.type === "deferred-update" || phase.type === "updated") {
-					await transport.editOriginal(
-						toMessageBody(message, false),
-						message.files,
-					);
+					await transport.editOriginal(body(false), message.files);
 					phase = { type: "updated" };
+					done();
 					return;
 				}
 				if (phase.type === "replied" || phase.type === "deferred") {
 					const ephemeral =
 						phase.type === "deferred" ? phase.ephemeral : ephemeralOf(message);
-					await transport.editOriginal(
-						toMessageBody(message, ephemeral),
-						message.files,
-					);
+					await transport.editOriginal(body(ephemeral), message.files);
 					phase = { type: "replied" };
+					done();
 					return;
 				}
 				throw new NubisError(

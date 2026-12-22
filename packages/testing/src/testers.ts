@@ -22,6 +22,7 @@ import {
 import {
 	type APIApplicationCommandInteractionDataOption,
 	type APIInteractionDataResolvedChannel,
+	type APIMessage,
 	type APIRole,
 	type APIUser,
 	ApplicationCommandOptionType,
@@ -49,6 +50,11 @@ export interface Actor {
 	readonly appPermissions?: bigint;
 	/** For components: who ran the command that sent the message. */
 	readonly invoker?: APIUser;
+	/**
+	 * For components and modals: the message they are on, e.g.
+	 * `{ flags: MessageFlags.IsComponentsV2 }` for one with a layout.
+	 */
+	readonly message?: Partial<APIMessage>;
 	/** The user's Discord language, as `interaction.locale`. Defaults to "en-US". */
 	readonly locale?: string;
 	/** The server's language, as `interaction.guild_locale`. Defaults to "en-US". */
@@ -95,15 +101,20 @@ function interactionBase(actor: Actor, type: InteractionType) {
 		app_permissions: String(actor.appPermissions ?? 0n),
 		locale: actor.locale ?? "en-US",
 		...(actor.dm ? { user } : guild),
-		...(actor.invoker
+		...(actor.invoker || actor.message
 			? {
 					message: {
 						id: fakeId(),
-						interaction_metadata: {
-							id: fakeId(),
-							type: InteractionType.ApplicationCommand,
-							user: actor.invoker,
-						},
+						...(actor.invoker
+							? {
+									interaction_metadata: {
+										id: fakeId(),
+										type: InteractionType.ApplicationCommand,
+										user: actor.invoker,
+									},
+								}
+							: {}),
+						...actor.message,
 					},
 				}
 			: {}),
