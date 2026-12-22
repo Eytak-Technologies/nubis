@@ -15,5 +15,7 @@ export { discordEnv, loadEnv, parseEnv } from "./env";
 export { intentNames, intentsFor, PRIVILEGED_INTENTS } from "./intents";
 export type { RestLike } from "./rest-transport";
 export { restTransport } from "./rest-transport";
+export type { RunningTasks, TaskClock } from "./tasks";
+export { enabledTasks, startTasks } from "./tasks";
 export type { SyncOptions, SyncResult } from "./sync";
 export { describePlan, hasChanges, syncCommands } from "./sync";

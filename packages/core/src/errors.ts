@@ -6,10 +6,16 @@ export class NubisError extends Error {
 /** Where a handler error happened, for logging and error trackers. */
 export interface ErrorInfo {
 	readonly kind:
-		"command" | "menu" | "component" | "modal" | "autocomplete" | "event";
-	/** "/config set", a component id, a menu name, or an event name. */
+		| "command"
+		| "menu"
+		| "component"
+		| "modal"
+		| "autocomplete"
+		| "event"
+		| "task";
+	/** "/config set", a component id, a menu name, an event name, or a task name. */
 	readonly name: string;
-	/** The interaction, for everything but events. */
+	/** The interaction, for everything but events and tasks. */
 	readonly interaction?: unknown;
 }
 

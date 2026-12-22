@@ -150,6 +150,7 @@ const project = (): Project => ({
 	components: createComponentRegistry([]),
 	menus: [],
 	events: createEventRegistry([]),
+	tasks: [],
 });
 
 test("createBot connects with the configured presence", async () => {
