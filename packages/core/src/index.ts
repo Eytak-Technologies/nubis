@@ -184,6 +184,15 @@ export { memoryStore } from "./store";
 export type { AnyCommandPayload, SyncPlan } from "./sync";
 export { planSync } from "./sync";
 export type {
+	Duration,
+	NamedTask,
+	TaskConfig,
+	TaskContext,
+	TaskDefinition,
+	TaskRunResult,
+} from "./task";
+export { durationMs, runTask, task } from "./task";
+export type {
 	CommandFile,
 	CommandFolder,
 	CommandLeaf,

@@ -12,6 +12,7 @@ import { intentsFor } from "./intents";
 import type { Project } from "./loader";
 import { type RestLike, restTransport } from "./rest-transport";
 import { type RouteOptions, routeInteraction } from "./route";
+import { enabledTasks, type RunningTasks, startTasks } from "./tasks";
 
 /** What the bot needs from a gateway connection; @discordjs/ws by default. */
 export interface GatewayLike {
@@ -56,7 +57,8 @@ export interface Bot {
 
 /**
  * Connects a project to Discord's gateway: interactions go to their
- * dispatchers, every other event to the project's event handlers.
+ * dispatchers, every other event to the project's event handlers. Its tasks
+ * start once the bot is connected.
  */
 export function createBot(options: BotOptions): Bot {
 	const rest =
@@ -78,6 +80,16 @@ export function createBot(options: BotOptions): Bot {
 		onError: options.onError ?? options.dispatch?.onError,
 	};
 
+	const tasks = enabledTasks(options.project.tasks);
+	let botId: string | undefined;
+	let connected = false;
+	let running: RunningTasks | undefined;
+	// Waits for every shard, and runs once: a reconnect sends READY again.
+	const maybeStartTasks = () => {
+		if (!connected || botId === undefined || running) return;
+		running = startTasks({ tasks, api, botId, onError: routeOptions.onError });
+	};
+
 	gateway.on(
 		WebSocketShardEvents.Dispatch as "dispatch",
 		(payload, shardId) => {
@@ -91,6 +103,10 @@ export function createBot(options: BotOptions): Bot {
 				);
 				return;
 			}
+			if (payload.t === GatewayDispatchEvents.Ready) {
+				botId = payload.d.user.id;
+				maybeStartTasks();
+			}
 			void dispatchEvent(options.project.events, payload.t, payload.d, {
 				shardId,
 				onError: routeOptions.onError,
@@ -103,8 +119,15 @@ export function createBot(options: BotOptions): Bot {
 		rest,
 		api,
 		intents,
-		start: () => gateway.connect(),
+		start: async () => {
+			await gateway.connect();
+			connected = true;
+			maybeStartTasks();
+		},
 		stop: async () => {
+			connected = false;
+			await running?.stop();
+			running = undefined;
 			await gateway.destroy();
 		},
 	};

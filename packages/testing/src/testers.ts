@@ -13,7 +13,11 @@ import {
 	type MenuDefinition,
 	type ModalDefinition,
 	type OptionMap,
+	type NubisApi,
 	type OptionValue,
+	runTask,
+	type TaskDefinition,
+	type TaskRunResult,
 } from "@nubisjs/core";
 import {
 	type APIApplicationCommandInteractionDataOption,
@@ -26,6 +30,7 @@ import {
 	InteractionType,
 } from "discord-api-types/v10";
 import { fake, fakeId } from "./fake";
+import { fakeApi } from "./fake-api";
 import { type Recording, recordingTransport } from "./recorder";
 
 /** Who is using the command or component. */
@@ -414,5 +419,42 @@ export function testMenu(
 			);
 			return finish(recording, result);
 		},
+	};
+}
+
+interface TaskTestOptions {
+	/** Defaults to a fresh `fakeApi()`. */
+	readonly api?: NubisApi;
+	/** Defaults to "test-bot". */
+	readonly botId?: string;
+}
+
+export interface TaskTester {
+	with(options: TaskTestOptions): TaskTester;
+	/** Runs the task once, now, whatever its `every` and `enabled` say. */
+	run(): Promise<TaskRunResult>;
+}
+
+/**
+ * Runs a scheduled task once, without waiting for its interval:
+ *
+ *     const api = fakeApi();
+ *     await testTask(announcements).with({ api }).run();
+ *     expect(api.callsTo("channels.createMessage")).toHaveLength(1);
+ */
+export function testTask(
+	definition: TaskDefinition,
+	options: TaskTestOptions = {},
+): TaskTester {
+	return {
+		with: (more) => testTask(definition, { ...options, ...more }),
+		run: () =>
+			runTask(
+				{ name: "test-task", definition },
+				{
+					api: options.api ?? fakeApi(),
+					botId: options.botId ?? "test-bot",
+				},
+			),
 	};
 }

@@ -14,8 +14,10 @@ import {
 	createEventRegistry,
 	type EventRegistry,
 	type MenuDefinition,
+	type NamedTask,
 	NubisError,
 	type OptionMap,
+	type TaskDefinition,
 } from "@nubisjs/core";
 
 /** Everything a bot is made of, read from its folders. */
@@ -25,6 +27,7 @@ export interface Project {
 	readonly components: ComponentRegistry;
 	readonly menus: readonly MenuDefinition[];
 	readonly events: EventRegistry;
+	readonly tasks: readonly NamedTask[];
 	/** Every module that was loaded, relative to `root`, for watching and messages. */
 	readonly files: readonly string[];
 }
@@ -125,6 +128,9 @@ const isMenu = (value: unknown): value is MenuDefinition =>
 const isEvent = (value: unknown): value is AnyEventDefinition =>
 	isObject(value) && value.kind === "event";
 
+const isTask = (value: unknown): value is TaskDefinition =>
+	isObject(value) && value.kind === "task";
+
 const segmentsOf = (file: string, dir: string) => {
 	const path = relative(dir, file);
 	return path.slice(0, path.length - extname(path).length).split(sep);
@@ -139,6 +145,7 @@ const segmentsOf = (file: string, dir: string) => {
  * - `components/` — buttons, selects and modals; every export that is one.
  * - `menus/` — right-click commands, `export default userCommand(...)`.
  * - `events/` — `export default event(...)`, or an array of them.
+ * - `tasks/` — `export default task(...)`, named after the file.
  *
  * Files starting with `_`, tests and `.d.ts` files are skipped.
  */
@@ -220,12 +227,35 @@ export async function loadProject(
 		events.push(...list);
 	}
 
+	// tasks/
+	const tasksDir = join(root, "tasks");
+	const tasks: NamedTask[] = [];
+	for (const file of await listModules(tasksDir, extensions)) {
+		files.push(where(file));
+		const definition = (
+			await load(file).catch((error: unknown) => {
+				// A bad `every` throws while the file is imported.
+				throw error instanceof NubisError &&
+					!error.message.startsWith(where(file))
+					? new NubisError(`${where(file)}: ${error.message}`)
+					: error;
+			})
+		).default;
+		if (!isTask(definition)) {
+			throw new NubisError(
+				`${where(file)}: export a task as default, e.g. export default task({ every: "10m", run: ... }). Helpers that aren't tasks can live in files starting with "_".`,
+			);
+		}
+		tasks.push({ name: segmentsOf(file, tasksDir).join("/"), definition });
+	}
+
 	return {
 		root,
 		tree: buildCommandTree(commandFiles, folders),
 		components: createComponentRegistry(components),
 		menus,
 		events: createEventRegistry(events),
+		tasks,
 		files,
 	};
 }

@@ -66,6 +66,7 @@ test("asks for confirmation", async () => {
 - **Discord's rules before Discord.** Name formats, length limits, 25 options and choices, 100-character custom_ids, five rows of components: Nubis throws when you define something Discord would reject, and the error names the file.
 - **One `reply()`.** Nubis sends "thinking…" when a handler is slow, turns later replies into follow-ups, and answers errors, so "already replied" and "did not respond" don't happen by accident.
 - **Guards and middleware** for commands, folders, components and modals: `hasPermission`, `hasRole`, `cooldown`, `invokerOnly`, or your own.
+- **Scheduled tasks.** `tasks/status-feed.ts` with `every: "1m"` runs while the bot is up, never overlapping itself.
 - **Context menus, autocomplete and typed gateway events.**
 - **Localized commands.** Names, descriptions and choices in other languages, checked against Discord's rules for each one; `nubis sync` keeps the translations in step.
 - **Runs anywhere.** Node 20+ and Bun. The HTTP interactions endpoint takes a web standard `Request`, so it also runs on serverless platforms.

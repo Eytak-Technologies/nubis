@@ -15,6 +15,7 @@ import { loadProject, type Project } from "./loader";
 import { toNodeListener } from "./node-listener";
 import type { RouteOptions } from "./route";
 import { describePlan, hasChanges, syncCommands } from "./sync";
+import { enabledTasks, startTasks } from "./tasks";
 
 const log = (message: string) => console.log(`[nubis] ${message}`);
 const fail = (error: unknown) =>
@@ -109,7 +110,12 @@ export function createHttpServer(options: {
 export async function runStart(cwd: string): Promise<number> {
 	const { env, rest, config, root } = await setup(cwd);
 	const project = await loadProject(root);
-	const counts = `${project.tree.size} commands, ${project.components.size} components, ${project.menus.length} menus`;
+	const tasks = enabledTasks(project.tasks);
+	const counts = `${project.tree.size} commands, ${project.components.size} components, ${project.menus.length} menus, ${tasks.length} tasks`;
+	const off = project.tasks.filter((task) => !tasks.includes(task));
+	if (off.length > 0) {
+		log(`Tasks switched off: ${off.map(({ name }) => name).join(", ")}.`);
+	}
 
 	if (config.transport === "http") {
 		if (!env.publicKey) {
@@ -123,16 +129,35 @@ export async function runStart(cwd: string): Promise<number> {
 			);
 		}
 		const port = config.http?.port ?? Number(process.env.PORT ?? 3000);
+		const api = new API(rest) as NubisApi;
 		const server = createHttpServer({
 			publicKey: env.publicKey,
 			project,
 			config,
-			api: new API(rest) as NubisApi,
+			api,
 		});
+		// Asked before listening, so a bad token fails at startup.
+		const botId =
+			tasks.length > 0 ? (await api.users.getCurrent()).id : undefined;
 		server.listen(port);
 		log(
 			`Listening on http://localhost:${port}${config.http?.path ?? "/interactions"} (${counts}). Set it as the Interactions Endpoint URL in the Developer Portal.`,
 		);
+		if (botId !== undefined) {
+			const running = startTasks({
+				tasks,
+				api,
+				botId,
+				onError: config.onError ?? logErrors,
+			});
+			const stop = async () => {
+				server.close();
+				await running.stop();
+				process.exit(0);
+			};
+			process.once("SIGINT", stop);
+			process.once("SIGTERM", stop);
+		}
 		return new Promise<number>(() => {});
 	}
 

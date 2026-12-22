@@ -65,6 +65,7 @@ const project = (overrides: Partial<Project> = {}): Project => ({
 	components: createComponentRegistry([]),
 	menus: [userCommand({ name: "Profile", run: () => {} })],
 	events: createEventRegistry([]),
+	tasks: [],
 	...overrides,
 });
 

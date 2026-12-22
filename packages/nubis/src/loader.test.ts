@@ -8,7 +8,7 @@ import { loadProject } from "./node";
 const fixture = join(import.meta.dir, "__fixtures__", "project");
 
 describe("loadProject", () => {
-	test("reads commands, folders, components, menus and events", async () => {
+	test("reads commands, folders, components, menus, events and tasks", async () => {
 		const project = await loadProject(fixture);
 
 		expect([...project.tree.keys()]).toEqual(["admin", "ping"]);
@@ -32,6 +32,12 @@ describe("loadProject", () => {
 		]);
 		expect(project.events.get("guildMemberAdd")).toHaveLength(1);
 		expect(project.events.get("guildMemberRemove")).toHaveLength(1);
+		expect(
+			project.tasks.map(({ name, definition }) => [name, definition.everyMs]),
+		).toEqual([
+			["cleanup", 30_000],
+			["reports/weekly", 7 * 86_400_000],
+		]);
 	});
 
 	test("skips helpers, tests and declarations, and lists what it loaded", async () => {
@@ -43,6 +49,8 @@ describe("loadProject", () => {
 			join("components", "report.ts"),
 			join("menus", "view-profile.ts"),
 			join("events", "members.ts"),
+			join("tasks", "cleanup.ts"),
+			join("tasks", "reports", "weekly.ts"),
 		]);
 	});
 
@@ -99,6 +107,21 @@ describe("loadProject errors name the file", () => {
 		const events = await project({ "events/x.ts": "export default [];" });
 		await expect(loadProject(events)).rejects.toThrow(
 			/events\/x\.ts: export an event/,
+		);
+	});
+
+	test("a task file with the wrong export, or an interval that isn't one", async () => {
+		const wrong = await project({ "tasks/x.ts": "export default () => {};" });
+		await expect(loadProject(wrong)).rejects.toThrow(
+			/^tasks\/x\.ts: export a task as default/,
+		);
+
+		const core = JSON.stringify(import.meta.resolve("@nubisjs/core"));
+		const typo = await project({
+			"tasks/y.ts": `import { task } from ${core};\nexport default task({ every: "10min", run() {} });`,
+		});
+		await expect(loadProject(typo)).rejects.toThrow(
+			/^tasks\/y\.ts: "10min" isn't an interval/,
 		);
 	});
 

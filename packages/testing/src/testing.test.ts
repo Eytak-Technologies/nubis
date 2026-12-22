@@ -9,6 +9,7 @@ import {
 	option,
 	roleSelect,
 	stateOf,
+	task,
 	textInput,
 	userCommand,
 } from "@nubisjs/core";
@@ -21,6 +22,7 @@ import {
 	testComponent,
 	testMenu,
 	testModal,
+	testTask,
 } from "./index";
 
 const ban = command({
@@ -224,6 +226,7 @@ type LooseApi = {
 		"get" | "removeMember",
 		(...args: unknown[]) => Promise<unknown>
 	>;
+	channels: Record<"createMessage", (...args: unknown[]) => Promise<unknown>>;
 };
 
 describe("fakeApi", () => {
@@ -275,5 +278,37 @@ describe("fakeApi", () => {
 		const result = await testCommand(info).run();
 		expect(result.status).toBe("error");
 		expect(String(result.error)).toMatch(/no Discord API client/);
+	});
+});
+
+describe("testTask", () => {
+	const hello = task({
+		every: "1h",
+		enabled: () => false,
+		run: async ({ api, botId }) => {
+			await (api as unknown as LooseApi).channels.createMessage("c1", botId);
+		},
+	});
+
+	test("runs a task once, even one that's switched off", async () => {
+		const api = fakeApi();
+		const result = await testTask(hello).with({ api, botId: "b1" }).run();
+		expect(result.status).toBe("handled");
+		expect(api.callsTo("channels.createMessage")).toEqual([
+			{ method: "channels.createMessage", args: ["c1", "b1"] },
+		]);
+	});
+
+	test("hands back what the task threw", async () => {
+		const error = new Error("offline");
+		const api = fakeApi({
+			"channels.createMessage": () => {
+				throw error;
+			},
+		});
+		expect(await testTask(hello).with({ api }).run()).toEqual({
+			status: "error",
+			error,
+		});
 	});
 });

@@ -9,7 +9,14 @@ export type {
 	ComponentTester,
 	MenuTester,
 	ModalTester,
+	TaskTester,
 	TestOptions,
 	TestResult,
 } from "./testers";
-export { testCommand, testComponent, testMenu, testModal } from "./testers";
+export {
+	testCommand,
+	testComponent,
+	testMenu,
+	testModal,
+	testTask,
+} from "./testers";

@@ -302,6 +302,10 @@ assert.deepEqual([...project.tree.keys()], ["ping", "tools"]);
 const [, tools] = nubis.toCommandPayloads(project.tree);
 assert.equal(tools.description, "Handy tools");
 assert.equal(project.events.get("ready").length, 1);
+assert.deepEqual(
+	project.tasks.map(({ name }) => name),
+	["tick"],
+);
 
 // HTTP interactions: Ed25519 through Web Crypto must work on every supported Node.
 const keyPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, [
@@ -457,8 +461,11 @@ dispatchListener(
 	},
 	0,
 );
+// READY starts the project's tasks, on Node's own timers.
+dispatchListener({ op: 0, t: "READY", d: { user: { id: "b1" } } }, 0);
 await new Promise((resolve) => setTimeout(resolve, 20));
 assert.ok(restCalls.includes("post /interactions/i1/tok/callback"));
+assert.ok(restCalls.includes("post /channels/b1/messages"));
 await bot.stop();
 
 // nubis.config loads and validates on plain Node.

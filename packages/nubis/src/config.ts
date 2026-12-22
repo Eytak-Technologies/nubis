@@ -24,7 +24,7 @@ export interface PresenceConfig {
 
 /** Settings for the whole bot, in `nubis.config.ts` next to its folders. */
 export interface NubisConfig {
-	/** Where commands/, components/, menus/ and events/ live, relative to the config. */
+	/** Where commands/, components/, menus/, events/ and tasks/ live, relative to the config. */
 	readonly root?: string;
 	/** Intents beyond what the bot's events need, e.g. ["MessageContent"]. */
 	readonly intents?: readonly IntentName[];
