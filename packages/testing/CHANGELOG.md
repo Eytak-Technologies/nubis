@@ -1,5 +1,12 @@
 # @nubisjs/testing
 
+## 0.3.1
+
+### Patch Changes
+
+- Updated dependencies [9625cb7]
+  - @nubisjs/core@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
