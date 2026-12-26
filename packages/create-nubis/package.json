@@ -1,6 +1,6 @@
 {
 	"name": "create-nubis",
-	"version": "0.3.0",
+	"version": "0.3.1",
 	"description": "Scaffold a new Nubis Discord bot. Built by Eytak.",
 	"keywords": [
 		"discord",
