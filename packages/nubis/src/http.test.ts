@@ -214,6 +214,23 @@ describe("signatures", () => {
 		expect((await handle(new Request("http://bot.test/"))).status).toBe(405);
 	});
 
+	test("a signed request is refused once it's over five minutes from the clock", async () => {
+		const request = await signed(slash("ping"));
+		const sent =
+			Number(request.headers.get("x-signature-timestamp") ?? "") * 1000;
+		const minute = 60_000;
+		const statusAt = async (now: number) => {
+			const { handle, results, settled } = handlerWith({ now: () => now });
+			const { status } = await handle(request.clone() as Request);
+			await settled();
+			return [status, results.length];
+		};
+
+		expect(await statusAt(sent + 5 * minute)).toEqual([200, 1]);
+		expect(await statusAt(sent + 5 * minute + 1)).toEqual([401, 0]);
+		expect(await statusAt(sent - 5 * minute - 1)).toEqual([401, 0]);
+	});
+
 	test("a malformed public key fails at startup", () => {
 		expect(() =>
 			createInteractionHandler({ publicKey: "nope", project }),

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /** Parses KEY=VALUE lines. Quotes are optional; `#` starts a comment line. */
@@ -25,9 +25,20 @@ export function parseEnv(text: string): Record<string, string> {
 	return values;
 }
 
+const exists = (path: string) =>
+	access(path).then(
+		() => true,
+		() => false,
+	);
+
 /**
  * Loads the nearest `.env`, looking in `start` and then its parents, into
  * `target` without overriding what's already set. Returns the file it used.
+ *
+ * A parent counts only when it's part of a project (it has a package.json or
+ * is a git repository), and the search ends at the repository's root. So a
+ * monorepo can share one file, and a stray one in a home or temp folder, which
+ * someone else may be able to write, is left alone.
  */
 export async function loadEnv(
 	start: string,
@@ -36,7 +47,14 @@ export async function loadEnv(
 	let dir = start;
 	for (;;) {
 		const file = join(dir, ".env");
-		const text = await readFile(file, "utf8").catch(() => undefined);
+		const isRepository = await exists(join(dir, ".git"));
+		const isProject =
+			dir === start ||
+			isRepository ||
+			(await exists(join(dir, "package.json")));
+		const text = isProject
+			? await readFile(file, "utf8").catch(() => undefined)
+			: undefined;
 		if (text !== undefined) {
 			for (const [key, value] of Object.entries(parseEnv(text))) {
 				target[key] ??= value;
@@ -44,7 +62,7 @@ export async function loadEnv(
 			return file;
 		}
 		const parent = dirname(dir);
-		if (parent === dir) return undefined;
+		if (isRepository || parent === dir) return undefined;
 		dir = parent;
 	}
 }

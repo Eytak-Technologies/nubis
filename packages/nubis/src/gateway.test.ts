@@ -84,6 +84,7 @@ describe(".env", () => {
 
 	test("finds the nearest .env up the tree without overriding what's set", async () => {
 		const root = await mkdtemp(join(tmpdir(), "nubis-env-"));
+		await writeFile(join(root, "package.json"), "{}");
 		await writeFile(
 			join(root, ".env"),
 			"DISCORD_TOKEN=from-file\nDISCORD_APPLICATION_ID=1\n",
@@ -100,6 +101,27 @@ describe(".env", () => {
 			DISCORD_TOKEN: "from-file",
 			DISCORD_APPLICATION_ID: "already-set",
 		});
+	});
+
+	test("leaves .env files outside the project alone", async () => {
+		const outside = await mkdtemp(join(tmpdir(), "nubis-env-"));
+		const bot = join(outside, "repo", "bot");
+		await mkdir(bot, { recursive: true });
+		await writeFile(join(outside, ".env"), "DISCORD_TOKEN=stray\n");
+		const env: Record<string, string | undefined> = {};
+
+		// A parent that isn't a project.
+		expect(await loadEnv(bot, env)).toBeUndefined();
+
+		// A project, but above the repository the bot is in.
+		await writeFile(join(outside, "package.json"), "{}");
+		await mkdir(join(outside, "repo", ".git"));
+		expect(await loadEnv(bot, env)).toBeUndefined();
+		expect(env).toEqual({});
+
+		// The bot's own folder always counts.
+		await writeFile(join(bot, ".env"), "DISCORD_TOKEN=own\n");
+		expect(await loadEnv(bot, env)).toBe(join(bot, ".env"));
 	});
 
 	test("names missing settings", () => {

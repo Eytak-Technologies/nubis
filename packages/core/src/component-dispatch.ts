@@ -114,6 +114,10 @@ async function route(
 			if (raw === undefined)
 				return stale(runtime.id, "stored state expired or missing");
 		} else {
+			// With a store, state never travels in the custom_id: inline state
+			// wasn't rendered by this component as it is now.
+			if (runtime.store && decoded.state !== undefined)
+				return stale(runtime.id, "inline state on a component with a store");
 			raw = decoded.state;
 		}
 

@@ -1,11 +1,12 @@
-import type {
-	APIApplicationCommandAutocompleteInteraction,
-	APIChatInputApplicationCommandInteraction,
-	APIContextMenuInteraction,
-	APIInteractionGuildMember,
-	APIMessageComponentInteraction,
-	APIModalSubmitInteraction,
-	APIUser,
+import {
+	type APIApplicationCommandAutocompleteInteraction,
+	type APIChatInputApplicationCommandInteraction,
+	type APIContextMenuInteraction,
+	type APIInteractionGuildMember,
+	type APIMessageComponentInteraction,
+	type APIModalSubmitInteraction,
+	type APIUser,
+	InteractionType,
 } from "discord-api-types/v10";
 import { missingApi, type NubisApi } from "./api";
 
@@ -135,11 +136,14 @@ export function hasRole(
 /**
  * For components: only the person who ran the command that sent the message
  * can use it. Without this, anyone who can see a public message can click it.
+ *
+ * A message sent with `api` came from no command, so nobody passes; guard its
+ * components with `hasPermission`, `hasRole` or your own check.
  */
 export const invokerOnly: Guard = ({ interaction, user, deny }) => {
 	if (!("message" in interaction) || !interaction.message) return undefined;
 	const invoker = interaction.message.interaction_metadata?.user.id;
-	return invoker === undefined || invoker === user.id
+	return invoker === user.id
 		? undefined
 		: deny("Only the person who used the command can do that.");
 };
@@ -155,6 +159,7 @@ export interface CooldownOptions {
 /**
  * Allows one use per `seconds`. Uses are counted when this guard passes, so
  * put it after other guards: a denied permission check shouldn't use up a turn.
+ * Autocomplete neither counts nor waits: it's the same use, still being typed.
  * Kept in memory, per process.
  */
 export function cooldown(options: CooldownOptions): Guard {
@@ -162,7 +167,9 @@ export function cooldown(options: CooldownOptions): Guard {
 	const lastUse = new Map<string, number>();
 	const ms = seconds * 1000;
 
-	return ({ user, guildId, channelId, deny }) => {
+	return ({ interaction, user, guildId, channelId, deny }) => {
+		if (interaction.type === InteractionType.ApplicationCommandAutocomplete)
+			return undefined;
 		const key = {
 			user: user.id,
 			member: `${guildId}:${user.id}`,
