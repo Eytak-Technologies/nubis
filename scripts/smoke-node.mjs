@@ -501,4 +501,69 @@ assert.equal(
 	);
 }
 
+// Request bodies are bounded under Node's own http server.
+{
+	const { createServer } = await import("node:http");
+	const { toNodeListener } = await import("../packages/nubis/dist/node.js");
+	const server = createServer(
+		toNodeListener(async (request) => new Response(await request.text()), {
+			maxBodyBytes: 4,
+		}),
+	);
+	await new Promise((done) => server.listen(0, "127.0.0.1", done));
+	const url = `http://127.0.0.1:${server.address().port}/`;
+	const post = (body) => fetch(url, { method: "POST", body });
+	const small = await post("1234");
+	assert.equal(small.status, 200);
+	assert.equal(await small.text(), "1234");
+	assert.equal((await post("12345")).status, 413);
+	server.close();
+}
+
+// A refused answer doesn't end the process: Node exits on unhandled rejections.
+{
+	const { createBot } = await import("../packages/nubis/dist/node.js");
+	let emit;
+	const errors = [];
+	const refuse = async () => {
+		throw new Error("Unknown interaction");
+	};
+	const bot = createBot({
+		token: "t",
+		project: {
+			tree: new Map(),
+			components: new Map(),
+			menus: [],
+			events: new Map(),
+			tasks: [],
+		},
+		rest: { post: refuse },
+		gateway: () => ({
+			on: (_event, listener) => {
+				emit = listener;
+			},
+			connect: async () => {},
+			destroy: () => {},
+		}),
+		onError: (_error, { kind, name }) => errors.push(`${kind} ${name}`),
+	});
+	await bot.start();
+	emit(
+		{
+			t: "INTERACTION_CREATE",
+			d: {
+				id: "1",
+				token: "t",
+				application_id: "2",
+				type: 3,
+				data: { custom_id: "gone" },
+			},
+		},
+		0,
+	);
+	await new Promise((done) => setTimeout(done, 20));
+	assert.deepEqual(errors, ["component gone"]);
+	await bot.stop();
+}
+
 console.log(`Node ${process.version}: smoke test passed`);

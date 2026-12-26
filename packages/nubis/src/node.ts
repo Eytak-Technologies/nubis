@@ -4,6 +4,7 @@
  */
 export type { LoadOptions, Project } from "./loader";
 export { loadProject } from "./loader";
+export type { NodeListenerOptions } from "./node-listener";
 export { toNodeListener } from "./node-listener";
 export type { Bot, BotOptions, GatewayLike } from "./bot";
 export { createBot } from "./bot";

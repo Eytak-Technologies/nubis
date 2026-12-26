@@ -306,12 +306,10 @@ export function createInteractionHandler(
 			interaction,
 			transport,
 			options.dispatch ?? {},
-		)
-			.catch((error: unknown) => ({ status: "error", error }))
-			.then((result) => {
-				options.onResult?.({ interaction, ...result });
-				return result;
-			});
+		).then((result) => {
+			options.onResult?.({ interaction, ...result });
+			return result;
+		});
 		options.waitUntil?.(work);
 
 		// The HTTP reply is whichever comes first: the initial response, or the

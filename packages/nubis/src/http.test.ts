@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
 	buildCommandTree,
@@ -364,5 +364,64 @@ describe("toNodeListener", () => {
 		} finally {
 			server.close();
 		}
+	});
+
+	describe("limits the body", () => {
+		async function serve(maxBodyBytes?: number) {
+			let handled = 0;
+			const server = createServer(
+				toNodeListener(
+					async (request) => {
+						handled++;
+						return new Response(String((await request.text()).length));
+					},
+					maxBodyBytes === undefined ? {} : { maxBodyBytes },
+				),
+			);
+			await new Promise<void>((resolve) => server.listen(0, resolve));
+			const { port } = server.address() as AddressInfo;
+			return { server, port, handled: () => handled };
+		}
+
+		/** Sends chunks without a content-length and never ends the request. */
+		const stream = (port: number, chunk: string) =>
+			new Promise<number | undefined>((resolve, reject) => {
+				const request = httpRequest(
+					{ port, host: "127.0.0.1", method: "POST" },
+					(response) => {
+						response.resume();
+						resolve(response.statusCode);
+						request.destroy();
+					},
+				);
+				request.on("error", reject);
+				request.write(chunk);
+			});
+
+		test("refusing a declared length over 1 MiB by default", async () => {
+			const { server, port, handled } = await serve();
+			try {
+				const post = (size: number) =>
+					fetch(`http://127.0.0.1:${port}/`, {
+						method: "POST",
+						body: "a".repeat(size),
+					});
+				expect((await post(1024 * 1024)).status).toBe(200);
+				expect((await post(1024 * 1024 + 1)).status).toBe(413);
+				expect(handled()).toBe(1);
+			} finally {
+				server.close();
+			}
+		});
+
+		test("refusing a streamed body as soon as it passes the limit", async () => {
+			const { server, port, handled } = await serve(10);
+			try {
+				expect(await stream(port, "a".repeat(11))).toBe(413);
+				expect(handled()).toBe(0);
+			} finally {
+				server.close();
+			}
+		});
 	});
 });

@@ -109,12 +109,13 @@ export async function dispatchAutocomplete(
 		await respond(choices);
 		return { status: "handled", path, count: choices.length };
 	} catch (error) {
-		await respond([]);
+		// Reported first: if Discord refuses this answer too, the cause isn't lost.
 		reportError(options.onError, error, {
 			kind: "autocomplete",
 			name: `/${path.join(" ")}`,
 			interaction,
 		});
+		await respond([]);
 		return { status: "error", path, error };
 	}
 }
