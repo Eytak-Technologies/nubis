@@ -280,6 +280,32 @@ describe("state stores", () => {
 		expect(notes).toEqual([text]);
 	});
 
+	test("inline state can't stand in for stored state", async () => {
+		const amounts: unknown[] = [];
+		const pay = button({
+			id: "pay",
+			label: "Pay",
+			state: stateOf<{ amount: number }>(),
+			store: memoryStore(),
+			onClick: ({ state }) => {
+				amounts.push(state);
+			},
+		});
+		const result = await dispatchComponent(
+			createComponentRegistry([pay]),
+			componentInteraction('pay~{"amount":999}', {
+				type: ComponentType.Button,
+			}),
+			recorder().transport,
+			quiet,
+		);
+		expect(result).toMatchObject({
+			status: "stale",
+			reason: "inline state on a component with a store",
+		});
+		expect(amounts).toEqual([]);
+	});
+
 	test("expired or unknown keys are stale", async () => {
 		let now = 0;
 		const store = memoryStore({ ttlMs: 1000, now: () => now });

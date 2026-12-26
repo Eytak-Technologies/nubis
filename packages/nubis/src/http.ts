@@ -32,6 +32,8 @@ export interface InteractionHandlerOptions {
 	readonly api?: string;
 	/** Swappable in tests. */
 	readonly fetch?: typeof fetch;
+	/** Milliseconds since the epoch. Swappable in tests. */
+	readonly now?: () => number;
 }
 
 export type InteractionResult = {
@@ -41,6 +43,10 @@ export type InteractionResult = {
 };
 
 const DEFAULT_API = "https://discord.com/api/v10";
+
+// How far a request's timestamp may be from now, either way. Discord gives up
+// on an answer after three seconds; the rest is room for a clock that's off.
+const MAX_SKEW_MS = 5 * 60 * 1000;
 
 // ---------------------------------------------------------------- signatures
 
@@ -79,6 +85,9 @@ function importPublicKey(publicKey: string): Promise<PublicKey> {
  * Checks Discord's Ed25519 signature on an interaction request. Discord
  * sends test requests with bad signatures and disables the endpoint if they
  * aren't rejected, so this must run before anything else.
+ *
+ * The signature stays valid forever: compare `timestamp` with the clock too,
+ * as `createInteractionHandler` does, so an old request can't be sent again.
  */
 export async function verifyDiscordRequest(
 	publicKey: string,
@@ -246,6 +255,7 @@ export function createInteractionHandler(
 ): (request: Request) => Promise<Response> {
 	const api = options.api ?? DEFAULT_API;
 	const fetcher = options.fetch ?? fetch;
+	const now = options.now ?? Date.now;
 	// Fail on a bad key now, not on the first request.
 	void importPublicKey(options.publicKey);
 
@@ -266,6 +276,13 @@ export function createInteractionHandler(
 			))
 		) {
 			return new Response("Bad request signature", { status: 401 });
+		}
+		// Written so a timestamp that isn't a number is refused as well.
+		if (!(Math.abs(now() - Number(timestamp) * 1000) <= MAX_SKEW_MS)) {
+			return new Response(
+				"Request timestamp too far from this server's clock",
+				{ status: 401 },
+			);
 		}
 
 		const interaction = JSON.parse(body) as APIInteraction;

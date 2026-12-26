@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { ComponentType, PermissionFlagsBits } from "discord-api-types/v10";
 import {
+	autocomplete,
 	chatInput,
 	componentInteraction,
 	modalSubmit,
@@ -15,6 +16,7 @@ import {
 	cooldown,
 	createComponentRegistry,
 	dispatch,
+	dispatchAutocomplete,
 	dispatchComponent,
 	dispatchModal,
 	guard,
@@ -24,6 +26,7 @@ import {
 	invokerOnly,
 	middleware,
 	modal,
+	option,
 	textInput,
 	toCommandPayloads,
 } from "./index";
@@ -287,7 +290,69 @@ describe("middleware", () => {
 	});
 });
 
+test("typing in an option doesn't use up the command's cooldown, or wait for it", async () => {
+	const tree = buildCommandTree([
+		{
+			path: ["find"],
+			definition: command({
+				description: "Find",
+				guards: [cooldown({ seconds: 60 })],
+				options: {
+					q: option.string({
+						description: "What",
+						autocomplete: () => [{ name: "a", value: "a" }],
+					}),
+				},
+				run: ({ reply }) => reply("found"),
+			}),
+		},
+	]);
+	const type = async () =>
+		(
+			await dispatchAutocomplete(
+				tree,
+				autocomplete("find", [
+					{ name: "q", type: 3, value: "a", focused: true },
+				] as never),
+				recorder().transport,
+			)
+		).status;
+	const run = async () =>
+		(await dispatch(tree, chatInput("find"), recorder().transport, quiet))
+			.status;
+
+	expect([await type(), await type(), await run()]).toEqual([
+		"handled",
+		"handled",
+		"handled",
+	]);
+	expect([await type(), await run()]).toEqual(["handled", "denied"]);
+});
+
 describe("guards on components and modals", () => {
+	test("invokerOnly lets nobody through on a message no command sent", async () => {
+		let clicked = false;
+		const confirm = button({
+			id: "confirm",
+			label: "Confirm",
+			guards: [invokerOnly],
+			onClick: () => {
+				clicked = true;
+			},
+		});
+		const result = await dispatchComponent(
+			createComponentRegistry([confirm]),
+			{
+				...componentInteraction("confirm", { type: ComponentType.Button }),
+				message: { id: "m1", flags: 0 } as never,
+			},
+			recorder().transport,
+			quiet,
+		);
+		expect(result.status).toBe("denied");
+		expect(clicked).toBe(false);
+	});
+
 	test("invokerOnly keeps other people's hands off a button", async () => {
 		const clicks: string[] = [];
 		const confirm = button({
@@ -319,6 +384,23 @@ describe("guards on components and modals", () => {
 				.status,
 		).toBe("handled");
 		expect(clicks).toEqual(["alice"]);
+	});
+
+	test("invokerOnly allows a modal a command opened: it's on no message", async () => {
+		const form = modal({
+			id: "form",
+			title: "Form",
+			fields: { a: textInput({ label: "A" }) },
+			guards: [invokerOnly],
+			onSubmit: ({ reply }) => reply("ok"),
+		});
+		const result = await dispatchModal(
+			createComponentRegistry([form]),
+			modalSubmit("form", { a: "x" }),
+			recorder().transport,
+			quiet,
+		);
+		expect(result.status).toBe("handled");
 	});
 
 	test("bot-wide guards apply to components and modals too", async () => {
