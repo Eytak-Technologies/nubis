@@ -1,0 +1,30 @@
+name: Audit
+
+# Checks everything in bun.lock against known advisories. GitHub's dependency
+# graph doesn't read bun.lock, so Dependabot only sees direct dependencies.
+#
+# Not a required check: a new advisory shouldn't block unrelated pull requests.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Advisories appear without a commit: look every Monday too.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      # Reads the lockfile only, so nothing is installed.
+      - run: bun audit --audit-level=moderate
