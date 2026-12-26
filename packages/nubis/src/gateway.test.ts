@@ -4,10 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	buildCommandTree,
+	button,
 	command,
 	createComponentRegistry,
 	createEventRegistry,
 	event,
+	option,
 	userCommand,
 } from "@nubisjs/core";
 import {
@@ -315,6 +317,104 @@ describe("createBot", () => {
 
 		await bot.stop();
 		expect(fake.isConnected()).toBe(false);
+	});
+
+	// An unhandled rejection ends the process, and fails these tests.
+	describe("survives Discord refusing an answer", () => {
+		const base = {
+			id: "i1",
+			application_id: "app",
+			token: "tok",
+			user: { id: "u1" },
+		};
+		const click = (customId: string) => ({
+			...base,
+			type: 3,
+			message: { id: "m1", flags: 0 },
+			data: { custom_id: customId, component_type: 2 },
+		});
+
+		async function errorsFor(
+			interaction: unknown,
+			onError?: (error: unknown) => void,
+		) {
+			const { rest } = fakeRest();
+			const fake = fakeGateway();
+			const errors: string[] = [];
+			const bot = createBot({
+				token: "t",
+				project: project({
+					tree: buildCommandTree([
+						{
+							path: ["find"],
+							definition: command({
+								description: "Find",
+								options: {
+									q: option.string({
+										description: "What",
+										autocomplete: () => [{ name: "a", value: "a" }],
+									}),
+								},
+								run: () => {},
+							}),
+						},
+					]),
+					components: createComponentRegistry([
+						button({ id: "quiet", label: "Quiet", onClick: () => {} }),
+					]),
+				}),
+				rest: {
+					...rest,
+					post: async () => {
+						throw Object.assign(new Error("Unknown interaction"), {
+							code: 10062,
+						});
+					},
+				},
+				gateway: () => fake.gateway,
+				onError: (error, info) => {
+					errors.push(`${info.kind} ${info.name}`);
+					onError?.(error);
+				},
+			});
+			await bot.start();
+			fake.emit("INTERACTION_CREATE", interaction);
+			await new Promise((resolve) => setTimeout(resolve, 10));
+			await bot.stop();
+			return errors;
+		}
+
+		test("to autocomplete", async () => {
+			const errors = await errorsFor({
+				...base,
+				type: 4,
+				data: {
+					id: "c1",
+					type: 1,
+					name: "find",
+					options: [{ name: "q", type: 3, value: "a", focused: true }],
+				},
+			});
+			// The suggestions, then the empty list sent in their place.
+			expect(errors).toEqual(["autocomplete /find", "autocomplete /find"]);
+		});
+
+		test("to a component the bot no longer has, leaving its state out of the report", async () => {
+			expect(await errorsFor(click('removed~{"userId":"42"}'))).toEqual([
+				"component removed",
+			]);
+		});
+
+		test("to a click whose handler didn't answer", async () => {
+			expect(await errorsFor(click("quiet"))).toEqual(["component quiet"]);
+		});
+
+		test("even when onError throws", async () => {
+			const errors = await errorsFor(click("quiet"), () => {
+				throw new Error("logger down");
+			});
+			expect(errors).toEqual(["component quiet"]);
+		});
 	});
 });
 
